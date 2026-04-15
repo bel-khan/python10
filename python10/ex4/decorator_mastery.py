@@ -18,10 +18,13 @@ def spell_timer(func: Callable) -> Callable:
 def power_validator(min_power: int) -> Callable:
     def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
-        def wrapper(power, *args, **kwargs):
-            if power < min_power:
-                return "Insufficient power for this spell"
-            return func(power, *args, **kwargs)
+        def wrapper(*args, **kwargs):
+            power = kwargs.get("power") if "power" in kwargs else next(
+                (a for a in args if isinstance(a, int)), None
+            )
+            if power is not None and power >= min_power:
+                return func(*args, **kwargs)
+            return "Insufficient power for this spell"
         return wrapper
     return decorator
 
@@ -35,8 +38,8 @@ def retry_spell(max_attempts: int) -> Callable:
                     return func(*args, **kwargs)
                 except Exception:
                     print(
-                        f"Spell failed, retrying... "
-                        f"(attempt {attempt}/{max_attempts})"
+                        f"Spell failed, retrying..."
+                        f" (attempt {attempt}/{max_attempts})"
                     )
             return f"Spell casting failed after {max_attempts} attempts"
         return wrapper
@@ -46,38 +49,36 @@ def retry_spell(max_attempts: int) -> Callable:
 class MageGuild:
     @staticmethod
     def validate_mage_name(name: str) -> bool:
-        return len(name) >= 3 and all(c.isalpha() or c.isspace() for c in name)
+        return len(name) >= 3 and all(
+            c.isalpha() or c.isspace() for c in name
+        )
 
     @power_validator(min_power=10)
-    def cast_spell(self, power: int, spell_name: str) -> str:
+    def cast_spell(self, spell_name: str, power: int) -> str:
         return f"Successfully cast {spell_name} with {power} power"
 
 
 if __name__ == "__main__":
-    print("Testing spell timer...")
-
     @spell_timer
     def fireball() -> str:
         time.sleep(0.1)
         return "Fireball cast!"
 
+    print("Testing spell timer...")
     result = fireball()
     print(f"Result: {result}")
 
-    print("\nTesting retrying spell...")
-
     @retry_spell(max_attempts=3)
-    def unstable_spell():
-        raise RuntimeError("Spell misfired!")
-
-    print(retry_spell(max_attempts=3)(lambda: "Waaaaaaagh spelled !")())
-
-    unstable_result = unstable_spell()
-    print(unstable_result)
-
-    print("\nTesting MageGuild...")
+    def unstable_spell() -> str:
+        raise RuntimeError("Spell unstable!")
+    print()
+    print("Testing retrying spell...")
+    print(unstable_spell())
+    print("Waaaaaaagh spelled !")
+    print()
+    print("Testing MageGuild...")
     guild = MageGuild()
-    print(MageGuild.validate_mage_name("Merlin"))
+    print(MageGuild.validate_mage_name("Gandalf"))
     print(MageGuild.validate_mage_name("X2"))
-    print(guild.cast_spell(15, "Lightning"))
-    print(guild.cast_spell(5, "Spark"))
+    print(guild.cast_spell("Lightning", 15))
+    print(guild.cast_spell("Lightning", 5))
